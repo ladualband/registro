@@ -289,6 +289,12 @@ const vuotaVoce = (t) => ({
   dove: null, conChi: null, conChiNome: "",
   voto: null, note: "",
 });
+const pieno = (x) => !!(x && String(x).trim());
+const haContenuto = (v) => !!v && (
+  pieno(v.carbo?.tipo) || pieno(v.carbo?.testo) || pieno(v.prot?.tipo) || pieno(v.prot?.testo) ||
+  !!v.vf?.verdura || !!v.vf?.frutta || pieno(v.vf?.testo) ||
+  pieno(v.dove) || pieno(v.conChi) || pieno(v.conChiNome) || v.voto != null || pieno(v.note)
+);
 const vuotoGiorno = () => ({ camminata: null, minuti: null, note: "", bed: false, vai: false, notaEpisodio: "", voci: {} });
 
 function migraVoce(v) {
@@ -444,7 +450,7 @@ function BottoneDue({ className, etichetta, conferma, onConferma }) {
 
 function Editor({ slot, b, setB, salva, elimina, esiste, chiudi }) {
   const set = (p) => setB({ ...b, ...p });
-  const puo = b.voto != null;
+  const puo = haContenuto(b);
 
   return (
     <div className="rg-ed">
@@ -495,7 +501,7 @@ function Editor({ slot, b, setB, salva, elimina, esiste, chiudi }) {
       </div>
 
       <div className="rg-field">
-        <span className="rg-lab">Come stavo <em>(serve per salvare)</em></span>
+        <span className="rg-lab">Come stavo <em>(facoltativo)</em></span>
         <div className="rg-scale">
           {[1,2,3,4,5,6,7,8,9,10].map((n) => (
             <button key={n} type="button" aria-pressed={b.voto === n}
@@ -512,7 +518,7 @@ function Editor({ slot, b, setB, salva, elimina, esiste, chiudi }) {
       </div>
 
       <div className="rg-edfoot">
-        <span className="rg-warn">{puo ? "" : "Manca il voto."}</span>
+        <span className="rg-warn">{puo ? "" : "Scrivi o seleziona almeno una cosa."}</span>
         <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
           {esiste && <BottoneDue className="rg-btn danger" etichetta="Elimina" conferma="Confermi?" onConferma={elimina} />}
           <button className="rg-btn ghost" onClick={chiudi}>Chiudi</button>
@@ -826,7 +832,7 @@ export default function Registro() {
 
   const salvaVoce = (dIso, slotId) => {
     const k = dIso + "|" + slotId, v = bozze[k];
-    if (!v || v.voto == null) return;
+    if (!v || !haContenuto(v)) return;
     aggiorna(dIso, (g) => ({ ...g, voci: { ...g.voci, [slotId]: v } }));
     setAperta(null);
     setBozze((b) => { const n = { ...b }; delete n[k]; return n; });
@@ -901,7 +907,7 @@ export default function Registro() {
     const m = [];
     if (v.dove) m.push(v.dove);
     if (v.conChi) m.push(v.conChi === "solo" ? "solo" : "con altri" + (v.conChiNome ? " (" + v.conChiNome + ")" : ""));
-    m.push(v.voto + "/10");
+    if (v.voto != null) m.push(v.voto + "/10");
     t += `     ${m.join(" · ")}\n`;
     if (v.note) t += `     nota: ${v.note}\n`;
     return t;
@@ -1167,7 +1173,7 @@ export default function Registro() {
                             <span className="rg-meta">
                               {[v.dove, v.conChi === "solo" ? "solo" : v.conChi === "altri" ? "con altri" : null].filter(Boolean).join(" · ")}
                             </span>
-                            <span className="rg-voto">{v.voto}/10</span>
+                            {v.voto != null && <span className="rg-voto">{v.voto}/10</span>}
                           </span>
                         </>
                       )}
