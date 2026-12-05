@@ -1,7 +1,8 @@
 # Registro
 
-App personale di Beniamino: diario alimentare a cinque voci al giorno e peso settimanale.
-Serve a preparare le visite con la dietologa (Dott.ssa Bertelli) e con la psicoterapeuta.
+App personale di Beniamino: scheda di monitoraggio alimentare (CBT-E), compilata in tempo
+reale, da stampare e portare agli incontri. Dal dicembre 2026 sostituisce il diario a cinque
+voci, che resta leggibile in sola lettura. Il peso non è più nell'app (lo tiene sull'iPhone).
 Non è un prodotto, non ha utenti, non deve piacere a nessun altro.
 
 ## Vincoli di merito, non negoziabili
@@ -16,12 +17,13 @@ migliorare l'app, e se una richiesta li contraddice, dillo invece di eseguire.
 - **Mai gamification**: niente serie di giorni consecutivi, niente coriandoli, niente
   complimenti, niente rossi e verdi di merito o demerito. Il verde è usato solo per
   dire "compilato", mai per dire "bravo".
-- **Il grafico del peso non deve drammatizzare le oscillazioni**: la scala verticale
-  non scende mai sotto i 6 kg di ampiezza ed è calcolata su tutta la serie, non
-  sulla finestra visibile.
-- **Le annotazioni BED e VAI** (abbuffata, vomito autoindotto) stanno sul giorno, sono
-  un tocco solo, la nota è suggerita ma mai obbligatoria, e l'app non le commenta
-  né le conteggia in vista. Servono a lui e alla psicoterapeuta, non a giudicarlo.
+- **Asterischi e V/L/D/E** (alimento vissuto come eccessivo; vomito, lassativi, diuretici,
+  esercizio) sono un tocco solo, l'app non li commenta, non li conta e non li riassume
+  in vista. Compaiono solo sulla riga e nella scheda stampata. Servono a lui e alla
+  terapeuta, non a giudicarlo. Il colore attivo è l'ambra, mai il rosso.
+- **La scheda stampata ricalca quella di carta della terapeuta**: Ora, Cibi e bevande
+  consumati, Luogo, *, V/L/D/E, Commenti; pasti tra parentesi; un giorno per pagina.
+  Non aggiungere colonne né riepiloghi.
 - **Mai dati personali nel sorgente.** Questo repository è pubblico. Pesi, date,
   nomi e note si inseriscono solo dall'app, dal pannello "Dati e backup".
 
@@ -51,30 +53,28 @@ Poi commit e push: GitHub Pages serve la radice del repository.
 Tutto in `localStorage`, con prefisso `registro:`. L'accesso passa dall'oggetto
 `store` (get / set / del / list): non usare `localStorage` direttamente altrove.
 
-- `registro:pesate` → `[{ data:"AAAA-MM-GG", peso:Number, note:String }]`
-- `registro:settimana:AAAA-MM-GG` (il lunedì) → `{ giorni: { "AAAA-MM-GG": Giorno } }`
+- `registro:scheda:AAAA-MM-GG` → `{ episodi: [Episodio] }` (un giorno vuoto non ha chiave)
 
 ```
-Giorno = { camminata:true|false|null, minuti, note, bed, vai, notaEpisodio, voci:{ slotId: Voce } }
-Voce   = { ora, carbo:{tipo,testo}, prot:{tipo,testo},
-           vf:{verdura,frutta,testo}, dove, conChi, conChiNome, voto, note }
+Episodio = { id, ora, pasto:true|false|null, luogo, righe:[Riga], comp:["V","L","D","E"], commento }
+Riga     = { id, ora, testo, eccesso:Boolean }
 ```
 
-Gli slotId sono `colazione, pasto1, spomeriggio, pasto2, ssera` e **non vanno
-rinominati** anche se le etichette a schermo dicono Pranzo e Cena: i dati già
-salvati usano queste chiavi.
+Un episodio è un momento (un pasto, uno spuntino, un'abbuffata, oppure solo un evento
+o un esercizio senza cibo). Ogni riga è un alimento o una bevanda, aggiunta subito
+dopo averla consumata; l'ora della riga si compila da sola. Il salvataggio è
+automatico, un episodio vuoto alla chiusura viene scartato.
 
-**Se cambi la forma dei dati, scrivi la conversione** in `migraSettimana` o
-`migraVoce` e verificala, perché ci sono mesi di diario nel telefono e nessun
-modo di recuperarli se li rompi.
+**Se cambi la forma dei dati, scrivi la conversione** in `migraScheda` e verificala.
 
-## Regole dello schema alimentare
+### Dati vecchi, da non toccare
 
-Frequenze settimanali del secondo piatto, usate dal riepilogo (`FONTI`):
-carne 4-5, pesce 2-3, legumi 1-2, formaggio 2-3, affettati 2-3, uova 1-2.
-Pizza al massimo 1. Verdura e frutta 2-3 porzioni al giorno.
-`EXTRA` (burger vegetale, latte o yogurt) si contano ma **non hanno un obiettivo**,
-perché la dietologa non ne ha fissato uno: non inventarne.
+- `registro:settimana:AAAA-MM-GG` (il lunedì): il diario a cinque voci fino a
+  dicembre 2026. Si legge con `migraSettimana` e si mostra in sola lettura sul giorno.
+  Gli slotId `colazione, pasto1, spomeriggio, pasto2, ssera` restano quelli.
+- `registro:pesate`: non più usata dall'app, resta nel backup.
+
+Non cancellare queste chiavi e non riscriverle: sono mesi di diario.
 
 ## Trappole già pagate
 

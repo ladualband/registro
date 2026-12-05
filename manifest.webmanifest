@@ -1,7 +1,7 @@
 {
   "name": "Registro",
   "short_name": "Registro",
-  "description": "Diario alimentare e peso",
+  "description": "Scheda di monitoraggio alimentare",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
