@@ -24,6 +24,9 @@ migliorare l'app, e se una richiesta li contraddice, dillo invece di eseguire.
 - **La scheda stampata ricalca quella di carta della terapeuta**: Ora, Cibi e bevande
   consumati, Luogo, *, V/L/D/E, Commenti; pasti tra parentesi; un giorno per pagina.
   Non aggiungere colonne né riepiloghi.
+- **Il menù è solo da consultare.** Niente spunte, niente confronto tra previsto e
+  mangiato, niente copia nella scheda: la scheda dice cosa è successo, non cosa era
+  in programma. Se un pasto non è nel menù, non segnalarlo come mancante.
 - **Mai dati personali nel sorgente.** Questo repository è pubblico. Pesi, date,
   nomi e note si inseriscono solo dall'app, dal pannello "Dati e backup".
 
@@ -66,6 +69,10 @@ dopo averla consumata; l'ora della riga si compila da sola. Il salvataggio è
 automatico, un episodio vuoto alla chiusura viene scartato.
 
 **Se cambi la forma dei dati, scrivi la conversione** in `migraScheda` e verificala.
+
+- `registro:menu` → testo semplice, incollato dall'app (tasto "Menù"). Lo legge
+  `leggiMenu`: una riga col nome del giorno, poi `Nome: testo`; una riga `Note` per
+  le note. Il contenuto non va mai nel repository, nemmeno come esempio.
 
 ### Dati vecchi, da non toccare
 

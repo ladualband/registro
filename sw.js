@@ -1,5 +1,5 @@
 /* Cambia VERSIONE a ogni aggiornamento: obbliga il telefono a ripulire la cache. */
-const VERSIONE = "registro-2026-12-05-1822";
+const VERSIONE = "registro-2026-12-29-2008";
 const FILE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {

@@ -156,6 +156,13 @@ const CSS = `
 .sk-t .c-luo { width:70px; }
 .sk-t td.c-com { white-space:pre-wrap; }
 
+.rg-mgiorni { display:flex; justify-content:space-between; }
+.rg-mgiorni .rg-dcircle { width:38px; height:38px; }
+.rg-mgiorni .on .rg-dcircle { background:var(--ink); color:var(--bg); border-color:var(--ink); font-weight:500; }
+.rg-mblocco h3 { margin:0 0 4px; font-size:17px; font-weight:500; }
+.rg-mvoce { padding:11px 0; border-top:1px solid var(--line); font-size:15.5px; line-height:1.4; }
+.rg-mvoce .rg-lab { display:block; margin-bottom:3px; }
+
 .rg-print { display:none; }
 @media print {
   @page { size:A4 portrait; margin:14mm; }
@@ -255,6 +262,34 @@ function migraScheda(s) {
       commento: e.commento || "",
     })),
   };
+}
+
+/* Menù settimanale: testo libero incollato dall'app (chiave "menu"), mai nel sorgente.
+   Una riga col nome del giorno apre il giorno, una riga "Note" apre le note,
+   "Pranzo: ..." diventa una voce, il resto continua la voce precedente. */
+const GIORNI = ["lunedi", "martedi", "mercoledi", "giovedi", "venerdi", "sabato", "domenica"];
+const GIORNI_LABEL = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
+const normale = (t) => t.normalize("NFD").replace(/[^a-zA-Z]/g, "").toLowerCase();
+const indiceGiorno = (s) => (fromIso(s).getDay() + 6) % 7;
+
+function leggiMenu(testo) {
+  const giorni = GIORNI.map(() => []);
+  const note = [];
+  let dove = null;
+  for (const grezza of String(testo || "").split(/\r?\n/)) {
+    const t = grezza.trim();
+    if (!t) continue;
+    const n = normale(t);
+    const g = GIORNI.indexOf(n);
+    if (g >= 0) { dove = giorni[g]; continue; }
+    if (n === "note") { dove = note; continue; }
+    if (!dove) continue;
+    const m = t.match(/^([^:]{1,24}):\s*(.*)$/);
+    if (m) dove.push({ nome: m[1].trim(), testo: m[2] });
+    else if (dove.length && dove !== note) { const u = dove[dove.length - 1]; u.testo = u.testo ? u.testo + "\n" + t : t; }
+    else dove.push({ nome: "", testo: t });
+  }
+  return { giorni, note, valido: giorni.some((v) => v.length > 0) };
 }
 
 /* lettura del vecchio formato a cinque voci, comprese le sue versioni precedenti */
@@ -515,6 +550,81 @@ function Editor({ e, oggi, set, chiudi, elimina }) {
   );
 }
 
+/* ---------------- menù, solo consultazione ---------------- */
+
+function VociMenu({ titolo, voci }) {
+  return (
+    <div className="rg-mblocco">
+      <h3>{titolo}</h3>
+      {voci.length === 0 && <div className="rg-mvoce" style={{ color: "var(--ink2)" }}>Niente per questo giorno.</div>}
+      {voci.map((v, i) => (
+        <div className="rg-mvoce" key={i}>
+          {v.nome && <span className="rg-lab">{v.nome}</span>}
+          <span style={{ whiteSpace: "pre-wrap" }}>{v.testo}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Menu({ testo, giorno, salva, chiudi }) {
+  const [vista, setVista] = useState(indiceGiorno(giorno)); // 0-6, "settimana", "note"
+  const [bozza, setBozza] = useState(testo ? null : "");
+  const [errore, setErrore] = useState("");
+  const menu = useMemo(() => leggiMenu(testo), [testo]);
+  const modifica = bozza !== null;
+
+  const conferma = async () => {
+    if (pieno(bozza) && !leggiMenu(bozza).valido) { setErrore("Non trovo i giorni: serve una riga con scritto Lunedì, poi le voci sotto."); return; }
+    try { await salva(bozza.trim()); } catch (e) { setErrore("Non salvato."); return; }
+    setErrore("");
+    if (pieno(bozza)) setBozza(null); else chiudi();
+  };
+
+  return (
+    <div className="rg-ov" onClick={(e) => { if (e.target === e.currentTarget && !modifica) chiudi(); }}>
+      <div className="rg-modal">
+        <div className="rg-eyebrow">
+          <span className="rg-mark">Menù</span>
+          <button className="rg-tool" onClick={chiudi}>Chiudi</button>
+        </div>
+        {modifica ? (
+          <div className="rg-field">
+            <label className="rg-lab" htmlFor="menu-testo">Testo del menù</label>
+            <textarea id="menu-testo" className="rg-ta" style={{ minHeight: 260 }} value={bozza}
+              placeholder={"Lunedì\nColazione: ...\nPranzo: ...\nSpuntino: ...\n\nMartedì\n...\n\nNote\n..."}
+              onChange={(e) => { setBozza(e.target.value); setErrore(""); }} />
+            <span className="rg-hint">Resta su questo telefono e finisce nel backup.</span>
+            {errore && <span className="rg-hint" style={{ color: "var(--mark)" }}>{errore}</span>}
+            <div style={{ display: "flex", gap: 8 }}>
+              <button className="rg-btn" onClick={conferma}>Salva</button>
+              {testo && <button className="rg-btn ghost" onClick={() => { setBozza(null); setErrore(""); }}>Annulla</button>}
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="rg-mgiorni">
+              {GG1.map((l, i) => (
+                <button key={i} className={vista === i ? "on" : ""} aria-pressed={vista === i} aria-label={GIORNI_LABEL[i]}
+                  onClick={() => setVista(i)}><span className="rg-dcircle">{l}</span></button>
+              ))}
+            </div>
+            <div className="rg-chips">
+              {[["settimana", "Tutta la settimana"], ["note", "Note"]].filter(([v]) => v !== "note" || menu.note.length > 0).map(([v, l]) => (
+                <button key={v} className={"rg-chip" + (vista === v ? " on" : "")} aria-pressed={vista === v} onClick={() => setVista(v)}>{l}</button>
+              ))}
+            </div>
+            {vista === "note" ? <VociMenu titolo="Note" voci={menu.note} />
+              : vista === "settimana" ? GIORNI_LABEL.map((l, i) => <VociMenu key={l} titolo={l} voci={menu.giorni[i]} />)
+              : <VociMenu titolo={GIORNI_LABEL[vista]} voci={menu.giorni[vista]} />}
+            <button className="rg-tool" onClick={() => setBozza(testo)}>Cambia il testo</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- archivio del vecchio diario ---------------- */
 
 function Archivio({ g }) {
@@ -600,6 +710,8 @@ export default function Registro() {
   const [espDa, setEspDa] = useState(addDays(oggiIso(), -6));
   const [espA, setEspA] = useState(oggiIso());
   const [datiOpen, setDatiOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuTesto, setMenuTesto] = useState("");
   const [backupTesto, setBackupTesto] = useState("");
   const [backupMsg, setBackupMsg] = useState("");
 
@@ -630,6 +742,7 @@ export default function Registro() {
         }
       } catch (e) { /* niente */ }
       schRef.current = tutte; setSchede(tutte);
+      try { setMenuTesto((await store.get("menu")).value); } catch (e) { /* nessun menù */ }
       await caricaSettimana(lunedi(oggiIso()));
       setPronto(true);
     })();
@@ -692,6 +805,11 @@ export default function Registro() {
 
   const haDati = (d) => !!schede[d]?.episodi?.some((e) => !epVuoto(e)) || haArchivio(sRef.current[lunedi(d)]?.giorni?.[d]);
 
+  const salvaMenu = async (t) => {
+    if (t) await store.set("menu", t); else await store.del("menu");
+    setMenuTesto(t);
+  };
+
   /* --- esporta --- */
   const giorniEsp = useMemo(() => {
     if (!espOpen || !espDa || !espA || espDa > espA) return [];
@@ -724,7 +842,7 @@ export default function Registro() {
     const chiavi = Object.keys(dati);
     const sch = chiavi.filter((k) => k.startsWith("scheda:")).length;
     const sett = chiavi.filter((k) => k.startsWith("settimana:")).length;
-    if (!sch && !sett && !chiavi.includes("pesate")) return { valido: false };
+    if (!sch && !sett && !chiavi.includes("pesate") && !chiavi.includes("menu")) return { valido: false };
     return { valido: true, sch, sett };
   }, [backupTesto]);
 
@@ -758,6 +876,7 @@ export default function Registro() {
             <span className="rg-mark">Scheda</span>
             <div style={{ display: "flex", gap: 14 }}>
               {salvaMsg && <span className="rg-save">{salvaMsg}</span>}
+              <button className="rg-tool" onClick={() => setMenuOpen(true)}>Menù</button>
               <button className="rg-tool" onClick={() => { if (aperto) chiudiEditor(); setEspOpen(true); }}>Esporta</button>
             </div>
           </div>
@@ -814,6 +933,8 @@ export default function Registro() {
         <div className="rg-foot">I dati restano su questo telefono.<br />Fai un backup ogni tanto.</div>
       </div>
 
+      {menuOpen && <Menu testo={menuTesto} giorno={giorno} salva={salvaMenu} chiudi={() => setMenuOpen(false)} />}
+
       {datiOpen && (
         <div className="rg-ov" onClick={(e) => { if (e.target === e.currentTarget) setDatiOpen(false); }}>
           <div className="rg-modal">
@@ -823,7 +944,7 @@ export default function Registro() {
             </div>
             <div className="rg-field">
               <span className="rg-secthead" style={{ margin: 0 }}>Backup e ripristino</span>
-              <span className="rg-hint">Il backup contiene tutto: la scheda, il vecchio registro e le vecchie pesate.</span>
+              <span className="rg-hint">Il backup contiene tutto: la scheda, il menù, il vecchio registro e le vecchie pesate.</span>
               <textarea className="rg-ta" style={{ minHeight: 120, fontFamily: "var(--mono)", fontSize: 16 }}
                 value={backupTesto} placeholder="Incolla qui un backup, oppure creane uno con il tasto sotto."
                 onChange={(e) => { setBackupTesto(e.target.value); setBackupMsg(""); }} />
